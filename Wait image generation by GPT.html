@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Wait image generation by GPT</title>
+<meta name="claude:search" content="A snake game styled like a chat app’s loading animation: a pale dotted grid, a blue snake and a blue food dot, with the title Wait image generation by GPT on top. Steer with W A S D on a keyboard or swipe on a phone. Similar to the classic Nokia Snake.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg1:#f2f2f3;--bg2:#fdfdfd;--dot:#c9cdd4;--blue:#3b82f6;--muted:#5d646e;--soft:#8a919b;--ov:rgba(250,250,250,.84);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#1c1d20;--bg2:#101113;--dot:#3b3e45;--blue:#5b9bff;--muted:#a5abb5;--soft:#7e848e;--ov:rgba(16,17,19,.84);color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#1c1d20;--bg2:#101113;--dot:#3b3e45;--blue:#5b9bff;--muted:#a5abb5;--soft:#7e848e;--ov:rgba(16,17,19,.84);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%}
+body{margin:0;padding:14px 12px 18px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;background:linear-gradient(var(--bg1),var(--bg2) 45%);color:var(--muted);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+header{width:var(--gw,300px)}
+h1{margin:0;font-weight:400;font-size:clamp(18px,4.6vw,30px);line-height:1.2}
+#sub{font-size:13px;color:var(--soft);margin-top:5px}
+#sub b{font-weight:600;color:var(--muted)}
+#stage{flex:1;min-height:0;width:100%;margin-top:10px;display:flex;justify-content:center;align-items:center}
+canvas{display:block}
+</style>
+</head>
+<body>
+<header><h1>Wait image generation by GPT</h1><div id="sub">W A S D o desliza el dedo · Puntos: <b id="sc">0</b></div></header>
+<div id="stage"><canvas id="cv"></canvas></div>
+<script>
+const COLS=12,ROWS=16,cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stage=document.getElementById('stage'),sc=document.getElementById('sc'),root=document.documentElement,cs=getComputedStyle(root),v=n=>cs.getPropertyValue(n).trim();
+let cell=28,dpr=1,snake,dir,queue,food,score,state,overAt=0;
+function fit(){
+  for(let i=0;i<2;i++){
+    cell=Math.max(8,Math.floor(Math.min(stage.clientWidth/COLS,stage.clientHeight/ROWS,48)));
+    root.style.setProperty('--gw',cell*COLS+'px');
+  }
+  dpr=window.devicePixelRatio||1;
+  cv.width=cell*COLS*dpr;cv.height=cell*ROWS*dpr;
+  cv.style.width=cell*COLS+'px';cv.style.height=cell*ROWS+'px';
+}
+function placeFood(){let x,y;do{x=Math.random()*COLS|0;y=Math.random()*ROWS|0}while(snake.some(s=>s[0]===x&&s[1]===y));food=[x,y]}
+function reset(){snake=[[6,8],[5,8],[4,8]];dir=[1,0];queue=[];score=0;sc.textContent=0;state='ready';placeFood()}
+function turn(d){
+  if(state==='over')return;
+  if(state==='ready'){
+    if(d[0]===-dir[0]&&d[1]===-dir[1])snake.reverse();
+    dir=d;state='run';return;
+  }
+  const l=queue.length?queue[queue.length-1]:dir;
+  if(d[0]===l[0]&&d[1]===l[1])return;
+  if(d[0]===-l[0]&&d[1]===-l[1])return;
+  if(queue.length<2)queue.push(d);
+}
+function step(){
+  if(queue.length)dir=queue.shift();
+  const h=snake[0],nx=(h[0]+dir[0]+COLS)%COLS,ny=(h[1]+dir[1]+ROWS)%ROWS,eat=nx===food[0]&&ny===food[1];
+  const body=eat?snake:snake.slice(0,-1);
+  if(body.some(s=>s[0]===nx&&s[1]===ny)){state='over';overAt=Date.now();return}
+  snake.unshift([nx,ny]);
+  if(eat){score++;sc.textContent=score;placeFood()}else snake.pop();
+}
+function draw(t){
+  const W=COLS*cell,H=ROWS*cell,blue=v('--blue');
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=v('--dot');
+  for(let x=0;x<COLS;x++)for(let y=0;y<ROWS;y++){ctx.beginPath();ctx.arc((x+.5)*cell,(y+.5)*cell,cell*.045,0,7);ctx.fill()}
+  ctx.fillStyle=blue;
+  ctx.beginPath();ctx.arc((food[0]+.5)*cell,(food[1]+.5)*cell,cell*(.4+.04*Math.sin(t/200)),0,7);ctx.fill();
+  const n=snake.length;
+  for(let i=n-1;i>=0;i--){
+    const s=snake[i],cx=(s[0]+.5)*cell,cy=(s[1]+.5)*cell;
+    ctx.globalAlpha=1-.5*(i/n);
+    ctx.fillStyle=blue;
+    ctx.beginPath();ctx.arc(cx,cy,cell*(i?.33:.44),0,7);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  const hx=(snake[0][0]+.5)*cell,hy=(snake[0][1]+.5)*cell,px=-dir[1],py=dir[0];
+  ctx.fillStyle='#fff';
+  for(const k of[-1,1]){ctx.beginPath();ctx.arc(hx+dir[0]*cell*.05+px*k*cell*.12,hy+dir[1]*cell*.05+py*k*cell*.12,cell*.055,0,7);ctx.fill()}
+  if(state==='over'){
+    ctx.fillStyle=v('--ov');ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=v('--muted');ctx.textAlign='center';
+    ctx.font='600 '+cell*.8+'px system-ui,sans-serif';ctx.fillText('Perdiste',W/2,H/2-cell*.2);
+    ctx.font=cell*.42+'px system-ui,sans-serif';ctx.fillText('Toca o presiona una tecla',W/2,H/2+cell*.6);
+  }
+}
+let last=0,acc=0;
+function frame(t){
+  const dt=Math.min(100,t-last);last=t;
+  if(state==='run'){acc+=dt;const sp=Math.max(75,150-score*3);while(acc>=sp&&state==='run'){acc-=sp;step()}}else acc=0;
+  draw(t);requestAnimationFrame(frame);
+}
+const K={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]};
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(state==='over'){if(Date.now()-overAt>500&&(k.length===1||k.startsWith('arrow')||k==='enter'))reset();return}
+  if(K[k]){e.preventDefault();turn(K[k])}
+});
+addEventListener('click',()=>{
+  if(state==='over'){if(Date.now()-overAt>500)reset()}
+  else if(state==='ready')state='run';
+});
+let sx=null,sy=0;
+addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(sx===null)return;
+  const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>24){
+    turn(Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)]);
+    sx=t.clientX;sy=t.clientY;
+  }
+},{passive:false});
+addEventListener('touchend',()=>{sx=null});
+addEventListener('resize',fit);
+reset();fit();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
